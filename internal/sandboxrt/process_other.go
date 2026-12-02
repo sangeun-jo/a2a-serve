@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//go:build !unix
+//go:build !unix && !windows
 
 package sandboxrt
 
@@ -24,12 +24,21 @@ import (
 
 func configureProcessGroup(*exec.Cmd) {}
 
-func terminateProcessGroup(c *exec.Cmd) error { return killProcessGroup(c) }
+// processGroup only reaches the process itself on this platform.
+type processGroup struct{ p *os.Process }
 
-func killProcessGroup(c *exec.Cmd) error {
-	err := c.Process.Kill()
+func newProcessGroup(c *exec.Cmd) (*processGroup, error) {
+	return &processGroup{p: c.Process}, nil
+}
+
+func (g *processGroup) terminate() error { return g.kill() }
+
+func (g *processGroup) kill() error {
+	err := g.p.Kill()
 	if errors.Is(err, os.ErrProcessDone) {
 		return nil
 	}
 	return err
 }
+
+func (g *processGroup) close() error { return nil }

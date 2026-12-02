@@ -29,18 +29,23 @@ func configureProcessGroup(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
 
-func terminateProcessGroup(c *exec.Cmd) error {
-	return signalProcessGroup(c, syscall.SIGTERM)
+// processGroup is the process group of a started command.
+type processGroup struct{ pid int }
+
+func newProcessGroup(c *exec.Cmd) (*processGroup, error) {
+	return &processGroup{pid: c.Process.Pid}, nil
 }
 
-func killProcessGroup(c *exec.Cmd) error {
-	return signalProcessGroup(c, syscall.SIGKILL)
-}
+func (g *processGroup) terminate() error { return g.signal(syscall.SIGTERM) }
 
-// signalProcessGroup signals every process in the group of c. The group
-// outlives the process of c while any of its children run.
-func signalProcessGroup(c *exec.Cmd, sig syscall.Signal) error {
-	err := syscall.Kill(-c.Process.Pid, sig)
+func (g *processGroup) kill() error { return g.signal(syscall.SIGKILL) }
+
+func (g *processGroup) close() error { return nil }
+
+// signal signals every process in the group. The group outlives its
+// leader while any of its children run.
+func (g *processGroup) signal(sig syscall.Signal) error {
+	err := syscall.Kill(-g.pid, sig)
 	if errors.Is(err, syscall.ESRCH) {
 		return nil
 	}

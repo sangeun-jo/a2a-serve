@@ -50,7 +50,16 @@ func startProcess(cmd *exec.Cmd, stderr io.Writer) (io.ReadWriteCloser, error) {
 	if startErr != nil {
 		return nil, errors.Join(fmt.Errorf("starting %s: %w", cmd.Args[0], startErr), stdout.Close())
 	}
-	p := &process{cmd: cmd, stdin: stdin, stdout: stdout, exited: make(chan struct{})}
+	group, err := newProcessGroup(cmd)
+	if err != nil {
+		killErr := cmd.Process.Kill()
+		if errors.Is(killErr, os.ErrProcessDone) {
+			killErr = nil
+		}
+		_ = cmd.Wait() // killed: the error only says so
+		return nil, errors.Join(fmt.Errorf("starting %s: %w", cmd.Args[0], err), killErr, stdout.Close())
+	}
+	p := &process{cmd: cmd, group: group, stdin: stdin, stdout: stdout, exited: make(chan struct{})}
 	go func() {
 		p.waitErr = cmd.Wait()
 		close(p.exited)
@@ -72,6 +81,7 @@ const (
 
 type process struct {
 	cmd     *exec.Cmd
+	group   *processGroup
 	stdin   io.WriteCloser
 	stdout  *os.File
 	exited  chan struct{}
@@ -109,15 +119,15 @@ func (p *process) Close() error {
 	}
 	var signalErr error
 	if !p.waitExit(closeGrace) {
-		signalErr = terminateProcessGroup(p.cmd)
+		signalErr = p.group.terminate()
 		if !p.waitExit(closeGrace) {
-			if err := killProcessGroup(p.cmd); err != nil {
-				return errors.Join(stdinErr, signalErr, err)
+			if err := p.group.kill(); err != nil {
+				return errors.Join(stdinErr, signalErr, err, p.group.close())
 			}
 			<-p.exited
 		}
 	}
-	groupErr := terminateProcessGroup(p.cmd)
+	groupErr := errors.Join(p.group.terminate(), p.group.close())
 	stdoutErr := p.closeStdout()
 	if _, exited := errors.AsType[*exec.ExitError](p.waitErr); p.waitErr != nil && !exited {
 		return errors.Join(stdinErr, signalErr, groupErr, stdoutErr, p.waitErr)
