@@ -29,3 +29,8 @@ func CheckPrivate(dir string) error {
 
 // MkdirOwned is [MkdirReal].
 func MkdirOwned(dir string) error { return MkdirReal(dir) }
+
+// ChmodSocket does nothing: on Windows, the mode of a Unix socket doesn't
+// decide who may connect, and setting it fails on sockets the system
+// can't open as files, which would stop the server for nothing.
+func ChmodSocket(string, os.FileMode) error { return nil }

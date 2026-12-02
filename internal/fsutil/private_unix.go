@@ -69,3 +69,7 @@ func checkPrivate(dir, ownerFix, modeFix string) error {
 	}
 	return nil
 }
+
+// ChmodSocket sets the mode of the Unix socket at path, which decides who
+// may connect to it.
+func ChmodSocket(path string, mode os.FileMode) error { return os.Chmod(path, mode) }

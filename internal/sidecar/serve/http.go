@@ -28,6 +28,7 @@ import (
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/a2aproject/a2a-go/v2/a2asrv"
 
+	"github.com/a2aproject/a2a-serve/internal/fsutil"
 	"github.com/a2aproject/a2a-serve/internal/jsonhttp"
 )
 
@@ -51,7 +52,7 @@ func listen(a address) (net.Listener, error) {
 	if err != nil {
 		return nil, &UsageError{Err: fmt.Errorf("listening on unix://%s: %w", a.addr, err)}
 	}
-	if err := os.Chmod(a.addr, 0o600); err != nil {
+	if err := fsutil.ChmodSocket(a.addr, 0o600); err != nil {
 		return nil, errors.Join(err, ln.Close())
 	}
 	return ln, nil

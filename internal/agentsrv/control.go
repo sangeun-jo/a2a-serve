@@ -55,7 +55,7 @@ func (s *Server) serveControl(ctx context.Context, closers *stack, errc chan<- e
 	if err != nil {
 		return fmt.Errorf("control socket: %w", err)
 	}
-	if err := os.Chmod(path, 0o600); err != nil {
+	if err := fsutil.ChmodSocket(path, 0o600); err != nil {
 		return errors.Join(err, ln.Close())
 	}
 	// Clients find the socket through the record, and a server that holds
